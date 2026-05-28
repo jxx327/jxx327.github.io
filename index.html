@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SBTI 趣味人格测试</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;600;700&display=swap');
+        * {
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+        .card-enter {
+            animation: fadeInUp 0.5s ease forwards;
+        }
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .progress-bar {
+            transition: width 0.3s ease;
+        }
+        .option-btn {
+            transition: all 0.2s ease;
+        }
+        .option-btn:hover {
+            transform: scale(1.02);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-2xl">
+        <!-- 首页 -->
+        <div id="startPage" class="card-enter text-center">
+            <div class="bg-white rounded-3xl shadow-xl p-8">
+                <h1 class="text-3xl font-bold text-indigo-600 mb-4">✨ SBTI 趣味人格测试 ✨</h1>
+                <p class="text-gray-600 mb-6">共20道题目，轻松测出你的专属人格类型</p >
+                <div class="w-32 h-32 mx-auto mb-6">
+                    <svg viewBox="0 0 100 100" class="w-full h-full text-indigo-400">
+                        <circle cx="50" cy="50" r="40" fill="currentColor" opacity="0.2"/>
+                        <path d="M30 50 Q50 20 70 50 Q50 80 30 50" fill="currentColor"/>
+                    </svg>
+                </div>
+                <button onclick="startTest()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-8 rounded-full text-lg transition-all shadow-lg hover:shadow-xl">
+                    开始测试
+                </button>
+            </div>
+        </div>
+
+        <!-- 测试页 -->
+        <div id="testPage" class="hidden">
+            <div class="bg-white rounded-3xl shadow-xl p-6">
+                <!-- 进度条 -->
+                <div class="mb-6">
+                    <div class="flex justify-between text-sm text-gray-500 mb-2">
+                        <span>进度</span>
+                        <span id="progressText">1/20</span>
+                    </div>
+                    <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div id="progressBar" class="progress-bar h-full bg-indigo-500 rounded-full" style="width: 5%"></div>
+                    </div>
+                </div>
+
+                <!-- 题目卡片 -->
+                <div id="questionCard" class="card-enter">
+                    <h2 id="questionText" class="text-xl font-semibold text-gray-800 mb-6"></h2>
+                    <div id="optionsContainer" class="space-y-3"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 结果页 -->
+        <div id="resultPage" class="hidden">
+            <div class="bg-white rounded-3xl shadow-xl p-8 text-center">
+                <h2 class="text-2xl font-bold text-indigo-600 mb-4">你的 SBTI 测试结果 ✨</h2>
+                <div id="resultTitle" class="text-xl font-semibold text-gray-800 mb-2"></div>
+                <div id="resultDesc" class="text-gray-600 mb-6"></div>
+                
+                <!-- 雷达图 -->
+                <div class="mb-6">
+                    <canvas id="radarChart" width="300" height="300"></canvas>
+                </div>
+
+                <div class="flex gap-4 justify-center">
+                    <button onclick="restartTest()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-2 px-6 rounded-full transition-all">
+                        重新测试
+                    </button>
+                    <button onclick="shareResult()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-2 px-6 rounded-full transition-all">
+                        分享结果
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // SBTI风格题目与维度
+        const questions = [
+            { q: "脑洞大开是常态，经常冒出各种新奇想法？", dim: "想象力" },
+            { q: "乐于主动社交，不怕和陌生人交流？", dim: "外向程度" },
+            { q: "做事偏爱随性而为，不喜欢死板的计划？", dim: "灵活随性" },
+            { q: "心思细腻，很容易感知到他人的情绪变化？", dim: "共情能力" },
+            { q: "心态乐观，多数时候都保持轻松愉快？", dim: "乐观值" },
+            { q: "对新鲜事物充满好奇，愿意主动尝试？", dim: "好奇心" },
+            { q: "热闹环境会让你感到精力充沛？", dim: "社交能量" },
+            { q: "相处中会优先顾及他人感受？", dim: "体贴度" },
+            { q: "兴趣广泛，爱好经常发生变化？", dim: "兴趣多元" },
+            { q: "有情绪不会刻意压抑，习惯直接表达？", dim: "情绪外放" },
+            { q: "擅长鼓励身边的人，是朋友的打气能手？", dim: "感染力" },
+            { q: "厌倦日复一日的重复生活，渴望新鲜感？", dim: "求新欲" },
+            { q: "发生分歧时，更希望维持氛围和谐？", dim: "平和心态" },
+            { q: "想到有趣的事情，就忍不住想要分享？", dim: "表达欲" },
+            { q: "聚会场合里，容易成为活跃气氛的人？", dim: "控场能力" },
+            { q: "容易被周围人的情绪所带动？", dim: "情绪敏感" },
+            { q: "对未来抱有美好的期待与幻想？", dim: "浪漫特质" },
+            { q: "享受过程，不会过分纠结最终结果？", dim: "过程导向" },
+            { q: "愿意主动结识新朋友，接纳不同的人？", dim: "包容度" },
+            { q: "遭遇不顺后，可以快速调整状态走出来？", dim: "自愈能力" }
+        ];
+
+        // SBTI 人格结果分类
+        const results = [
+            {
+                title: "🌟 快乐乐天型人格",
+                desc: "你活力满满、脑洞十足，擅长社交也懂得共情，是人群里的开心果。热爱新鲜事物，活得自由又洒脱，身边的人都很喜欢和你相处。",
+                color: "#6366f1"
+            },
+            {
+                title: "☁️ 温柔均衡型人格",
+                desc: "你动静相宜，既有有趣的灵魂，也享受独处时光。待人温和友善，想法灵活，处事张弛有度，是让人觉得十分舒服的类型。",
+                color: "#818cf8"
+            },
+            {
+                title: "🌙 内敛浪漫型人格",
+                desc: "你内心丰富又浪漫，拥有独特的想法与感知力。虽然不算外向，但骨子里藏着有趣的灵魂，熟悉之后才会发现你的闪光点。",
+                color: "#a5b4fc"
+            }
+        ];
+
+        // 五级选项
+        const options = [
+            { text: "完全不符合", score: 1 },
+            { text: "不太符合", score: 2 },
+            { text: "一般", score: 3 },
+            { text: "比较符合", score: 4 },
+            { text: "完全符合", score: 5 }
+        ];
+
+        let currentQuestion = 0;
+        let scores = {};
+        let totalScore = 0;
+
+        // 初始化维度分数
+        questions.forEach(q => {
+            if (!scores[q.dim]) scores[q.dim] = 0;
+        });
+
+        function startTest() {
+            document.getElementById('startPage').classList.add('hidden');
+            document.getElementById('testPage').classList.remove('hidden');
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const q = questions[currentQuestion];
+            document.getElementById('questionText').textContent = q.q;
+            document.getElementById('progressText').textContent = `${currentQuestion + 1}/${questions.length}`;
+            document.getElementById('progressBar').style.width = `${((currentQuestion + 1) / questions.length) * 100}%`;
+
+            const container = document.getElementById('optionsContainer');
+            container.innerHTML = '';
+            options.forEach((opt) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn w-full py-3 px-4 bg-gray-100 hover:bg-indigo-100 rounded-xl text-gray-700 font-medium text-left';
+                btn.textContent = opt.text;
+                btn.onclick = () => selectOption(opt.score, q.dim);
+                container.appendChild(btn);
+            });
+
+            document.getElementById('questionCard').classList.remove('card-enter');
+            setTimeout(() => {
+                document.getElementById('questionCard').classList.add('card-enter');
+            }, 10);
+        }
+
+        function selectOption(score, dim) {
+            scores[dim] += score;
+            totalScore += score;
+
+            currentQuestion++;
+            if (currentQuestion < questions.length) {
+                showQuestion();
+            } else {
+                showResult();
+            }
+        }
+
+        function showResult() {
+            document.getElementById('testPage').classList.add('hidden');
+            document.getElementById('resultPage').classList.remove('hidden');
+
+            const maxTotal = questions.length * 5;
+            const percent = totalScore / maxTotal;
+            let result;
+            if (percent >= 0.7) {
+                result = results[0];
+            } else if (percent >= 0.4) {
+                result = results[1];
+            } else {
+                result = results[2];
+            }
+
+            document.getElementById('resultTitle').textContent = result.title;
+            document.getElementById('resultDesc').textContent = result.desc;
+
+            // 绘制雷达图
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            const labels = Object.keys(scores);
+            const data = labels.map(d => (scores[d] / 5));
+
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '人格属性雷达图',
+                        data: data,
+                        backgroundColor: `${result.color}40`,
+                        borderColor: result.color,
+                        borderWidth: 2,
+                        pointBackgroundColor: result.color
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 5,
+                            ticks: { display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function restartTest() {
+            currentQuestion = 0;
+            scores = {};
+            totalScore = 0;
+            questions.forEach(q => {
+                if (!scores[q.dim]) scores[q.dim] = 0;
+            });
+            document.getElementById('resultPage').classList.add('hidden');
+            document.getElementById('startPage').classList.remove('hidden');
+        }
+
+        function shareResult() {
+            const text = document.getElementById('resultTitle').textContent;
+            if (navigator.share) {
+                navigator.share({
+                    title: 'SBTI 趣味人格测试',
+                    text: `我在SBTI测出：${text}，快来一起测测吧！`
+                });
+            } else {
+                alert('可以复制页面链接分享给好友哦');
+            }
+        }
+    </script>
+</body>
+</html>
